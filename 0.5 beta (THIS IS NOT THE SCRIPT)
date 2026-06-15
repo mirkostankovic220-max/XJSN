@@ -1,0 +1,271 @@
+-- Services
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+local Character = Player.Character or Player.CharacterAdded:Wait()
+local Humanoid = Character:WaitForChild("Humanoid")
+
+Player.CharacterAdded:Connect(function(char)
+	Character = char
+	Humanoid = char:WaitForChild("Humanoid")
+end)
+
+-- Variables for Noclip
+local noclipEnabled = false
+RunService.Stepped:Connect(function()
+	if noclipEnabled and Character then
+		for _, part in pairs(Character:GetChildren()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end
+end)
+
+-- Function to make any GUI frame draggable
+local function makeDraggable(frame, dragHandle)
+	local dragging, dragInput, dragStart, startPos
+
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = frame.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+-- Create ScreenGui
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "CustomCheatGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = Player:WaitForChild("PlayerGui")
+
+-- Main Frame (GUI A)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 250, 0, 180)
+MainFrame.Position = UDim2.new(0.5, -125, 0.4, -90)
+MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+MainFrame.BorderSizePixel = 0
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 8)
+UICorner.Parent = MainFrame
+
+-- Title Bar (Drag Handle)
+local TitleBar = Instance.new("Frame")
+TitleBar.Name = "TitleBar"
+TitleBar.Size = UDim2.new(1, 0, 0, 30)
+TitleBar.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 8)
+TitleCorner.Parent = TitleBar
+
+local TitleText = Instance.new("TextLabel")
+TitleText.Size = UDim2.new(1, -40, 1, 0)
+TitleText.Position = UDim2.new(0, 10, 0, 0)
+TitleText.BackgroundTransparency = 1
+TitleText.Text = "Control Panel"
+TitleText.TextColor3 = Color3.fromRGB(255, 255, 255)
+TitleText.TextXAlignment = Enum.TextXAlignment.Left
+TitleText.Font = Enum.Font.SourceSansBold
+TitleText.TextSize = 16
+TitleText.Parent = TitleBar
+
+-- Close Button (X)
+local CloseButton = Instance.new("TextButton")
+CloseButton.Name = "CloseButton"
+CloseButton.Size = UDim2.new(0, 30, 0, 30)
+CloseButton.Position = UDim2.new(1, -30, 0, 0)
+CloseButton.BackgroundTransparency = 1
+CloseButton.Text = "X"
+CloseButton.TextColor3 = Color3.fromRGB(255, 85, 85)
+CloseButton.Font = Enum.Font.SourceSansBold
+CloseButton.TextSize = 18
+CloseButton.Parent = TitleBar
+
+CloseButton.MouseButton1Click:Connect(function()
+	ScreenGui:Destroy()
+end)
+
+makeDraggable(MainFrame, TitleBar)
+
+-- Layout for Buttons
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Parent = MainFrame
+UIListLayout.Padding = UDim.new(0, 10)
+UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+
+-- Adjust main frame content padding
+local ContentPadding = Instance.new("UIPadding")
+ContentPadding.PaddingTop = UDim.new(0, 40)
+ContentPadding.PaddingLeft = UDim.new(0, 15)
+ContentPadding.PaddingRight = UDim.new(0, 15)
+ContentPadding.Parent = MainFrame
+
+-- Helper to create Menu Buttons
+local function createMenuButton(name, text, order)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(1, 0, 0, 30)
+	btn.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Font = Enum.Font.SourceSansFrame
+	btn.TextSize = 16
+	btn.Text = text
+	btn.LayoutOrder = order
+	btn.Parent = MainFrame
+	
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 5)
+	btnCorner.Parent = btn
+	return btn
+end
+
+local JumpButton = createMenuButton("JumpButton", "Jump Power", 1)
+local SpeedButton = createMenuButton("SpeedButton", "WalkSpeed", 2)
+local NoclipButton = createMenuButton("NoclipButton", "Noclip: OFF", 3)
+
+-- Sub-window Creator (Little draggable input frame)
+local function createSubWindow(title, callback)
+	-- Remove existing sub-window if it's open
+	if MainFrame:FindFirstChild("SubWindow") then
+		MainFrame.SubWindow:Destroy()
+	end
+
+	local SubWindow = Instance.new("Frame")
+	SubWindow.Name = "SubWindow"
+	SubWindow.Size = UDim2.new(0, 180, 0, 110)
+	SubWindow.Position = UDim2.new(1, 10, 0, 0) -- Spawns to the right of main GUI
+	SubWindow.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+	SubWindow.BorderSizePixel = 0
+	SubWindow.Parent = MainFrame
+
+	local SubCorner = Instance.new("UICorner")
+	SubCorner.CornerRadius = UDim.new(0, 6)
+	SubCorner.Parent = SubWindow
+
+	local SubTitle = Instance.new("Frame")
+	SubTitle.Name = "SubTitle"
+	SubTitle.Size = UDim2.new(1, 0, 0, 25)
+	SubTitle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+	SubTitle.BorderSizePixel = 0
+	SubTitle.Parent = SubWindow
+
+	local SubTitleCorner = Instance.new("UICorner")
+	SubTitleCorner.CornerRadius = UDim.new(0, 6)
+	SubTitleCorner.Parent = SubTitle
+
+	local SubText = Instance.new("TextLabel")
+	SubText.Size = UDim2.new(1, 0, 1, 0)
+	SubText.BackgroundTransparency = 1
+	SubText.Text = "  Set " .. title
+	SubText.TextColor3 = Color3.fromRGB(220, 220, 220)
+	SubText.TextXAlignment = Enum.TextXAlignment.Left
+	SubText.Font = Enum.Font.SourceSansBold
+	SubText.TextSize = 14
+	SubText.Parent = SubTitle
+
+	-- Input Box
+	local TextBox = Instance.new("TextBox")
+	TextBox.Size = UDim2.new(0, 150, 0, 25)
+	TextBox.Position = UDim2.new(0.5, -75, 0, 35)
+	TextBox.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	TextBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+	TextBox.PlaceholderText = "Enter number..."
+	TextBox.Text = ""
+	TextBox.Font = Enum.Font.SourceSans
+	TextBox.TextSize = 14
+	TextBox.Parent = SubWindow
+	
+	local TextCorner = Instance.new("UICorner")
+	TextCorner.CornerRadius = UDim.new(0, 4)
+	TextCorner.Parent = TextBox
+
+	-- Set Button
+	local SetBtn = Instance.new("TextButton")
+	SetBtn.Size = UDim2.new(0, 80, 0, 25)
+	SetBtn.Position = UDim2.new(0.5, -40, 0, 70)
+	SetBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 90)
+	SetBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	SetBtn.Text = "Set"
+	SetBtn.Font = Enum.Font.SourceSansBold
+	SetBtn.TextSize = 14
+	SetBtn.Parent = SubWindow
+
+	local SetCorner = Instance.new("UICorner")
+	SetCorner.CornerRadius = UDim.new(0, 4)
+	SetCorner.Parent = SetBtn
+
+	makeDraggable(SubWindow, SubTitle)
+
+	SetBtn.MouseButton1Click:Connect(function()
+		local val = tonumber(TextBox.Text)
+		if val then
+			callback(val)
+			SubWindow:Destroy()
+		else
+			TextBox.Text = ""
+			TextBox.PlaceholderText = "Invalid Number!"
+		end
+	end)
+end
+
+-- Button Logic
+JumpButton.MouseButton1Click:Connect(function()
+	createSubWindow("Jump Power", function(value)
+		if Humanoid then
+			-- Supports both JumpPower and JumpHeight depending on game settings
+			Humanoid.JumpPower = value
+			Humanoid.JumpHeight = value
+		end
+	end)
+end)
+
+-- Speed Button Logic
+SpeedButton.MouseButton1Click:Connect(function()
+	createSubWindow("WalkSpeed", function(value)
+		if Humanoid then
+			Humanoid.WalkSpeed = value
+		end
+	end)
+end)
+
+-- Noclip Button Logic (Toggle)
+NoclipButton.MouseButton1Click:Connect(function()
+	noclipEnabled = not noclipEnabled
+	if noclipEnabled then
+		NoclipButton.Text = "Noclip: ON"
+		NoclipButton.BackgroundColor3 = Color3.fromRGB(0, 135, 90)
+	else
+		NoclipButton.Text = "Noclip: OFF"
+		NoclipButton.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+	end
+end)
+
